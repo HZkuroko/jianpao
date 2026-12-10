@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#101614</color>
+    <color name="ink">#F2F5F3</color>
+    <color name="muted">#B7C2BB</color>
+    <color name="card">#1A2420</color>
+    <color name="line">#2C3A34</color>
+    <color name="primary">#7DDEC0</color>
+    <color name="onPrimary">#083028</color>
+    <color name="stop">#FFB4AB</color>
+    <color name="stop_fill">#8C2F2A</color>
+    <color name="icon_bg">#0E6B4F</color>
+</resources>
