@@ -5,6 +5,8 @@ import app.jianpao.track.ActivityKind
 import app.jianpao.track.Mileage
 import app.jianpao.track.MileageTotals
 import app.jianpao.track.SavedRun
+import app.jianpao.fitness.FitnessPlan
+import app.jianpao.fitness.FitnessState
 import app.jianpao.track.SpeedUnit
 
 class Settings(context: Context) {
@@ -150,6 +152,39 @@ class Settings(context: Context) {
         return Mileage.idsToPrune(newestFirst)
     }
 
+    fun fitnessState(todayKey: String = FitnessPlan.todayKey()): FitnessState {
+        val raw = FitnessState(
+            items = FitnessPlan.decodeItems(prefs.getString(KEY_FITNESS_ITEMS, null)),
+            setsDone = FitnessPlan.decodeSets(prefs.getString(KEY_FITNESS_SETS, null)),
+            baselineDays = prefs.getInt(KEY_FITNESS_BASELINE, 0).coerceAtLeast(0),
+            trackedDays = prefs.getInt(KEY_FITNESS_TRACKED, 0).coerceAtLeast(0),
+            currentDayCounted = prefs.getBoolean(KEY_FITNESS_COUNTED, false),
+            lastActiveDayKey = prefs.getString(KEY_FITNESS_DAY, "").orEmpty(),
+        )
+        val rolled = FitnessPlan.rolloverIfNewDay(raw, todayKey)
+        if (rolled != raw) {
+            saveFitnessState(rolled)
+        }
+        return rolled
+    }
+
+    fun saveFitnessState(state: FitnessState) {
+        prefs.edit()
+            .putString(KEY_FITNESS_ITEMS, FitnessPlan.encodeItems(state.items))
+            .putString(KEY_FITNESS_SETS, FitnessPlan.encodeSets(state.setsDone))
+            .putInt(KEY_FITNESS_BASELINE, state.baselineDays.coerceAtLeast(0))
+            .putInt(KEY_FITNESS_TRACKED, state.trackedDays.coerceAtLeast(0))
+            .putBoolean(KEY_FITNESS_COUNTED, state.currentDayCounted)
+            .putString(KEY_FITNESS_DAY, state.lastActiveDayKey)
+            .commit()
+    }
+
+    fun setFitnessBaselineDays(days: Int) {
+        prefs.edit()
+            .putInt(KEY_FITNESS_BASELINE, days.coerceAtLeast(0))
+            .commit()
+    }
+
     private fun bits(key: String): Double {
         val value = Double.fromBits(prefs.getLong(key, 0.0.toRawBits()))
         return if (value.isFinite() && value > 0.0) value else 0.0
@@ -174,5 +209,11 @@ class Settings(context: Context) {
         private const val KEY_BIKE_M = "bike_m"
         private const val KEY_BIKE_MS = "bike_ms"
         private const val KEY_BIKE_SEEDED = "bike_seeded"
+        private const val KEY_FITNESS_ITEMS = "fitness_items"
+        private const val KEY_FITNESS_SETS = "fitness_sets"
+        private const val KEY_FITNESS_BASELINE = "fitness_baseline_days"
+        private const val KEY_FITNESS_TRACKED = "fitness_tracked_days"
+        private const val KEY_FITNESS_COUNTED = "fitness_day_counted"
+        private const val KEY_FITNESS_DAY = "fitness_day_key"
     }
 }

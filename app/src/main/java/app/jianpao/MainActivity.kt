@@ -28,9 +28,11 @@ import app.jianpao.databinding.ActivityMainBinding
 import app.jianpao.databinding.DialogBaselineBinding
 import app.jianpao.databinding.DialogSettingsBinding
 import app.jianpao.databinding.ScreenDetailBinding
+import app.jianpao.databinding.ScreenFitnessBinding
 import app.jianpao.databinding.ScreenHistoryBinding
 import app.jianpao.databinding.ScreenHomeBinding
 import app.jianpao.databinding.ScreenRunBinding
+import app.jianpao.fitness.FitnessPlan
 import app.jianpao.service.RunService
 import app.jianpao.session.Phase
 import app.jianpao.track.ActivityKind
@@ -39,6 +41,7 @@ import app.jianpao.track.Gpx
 import app.jianpao.track.Mileage
 import app.jianpao.track.SpeedUnit
 import app.jianpao.ui.DetailUi
+import app.jianpao.ui.FitnessUi
 import app.jianpao.ui.HistoryUi
 import app.jianpao.ui.HomeUi
 import app.jianpao.ui.RunUi
@@ -58,6 +61,7 @@ class MainActivity : AppCompatActivity() {
     private var runUi: RunUi? = null
     private var history: HistoryUi? = null
     private var detail: DetailUi? = null
+    private var fitness: FitnessUi? = null
     private var dialog: android.app.Dialog? = null
     private var pending = Pending.NONE
     private var pendingExportId = 0L
@@ -113,6 +117,7 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState?.getString(KEY_SCREEN) == Screen.HISTORY.name -> showHistory()
             savedInstanceState?.getString(KEY_SCREEN) == Screen.DETAIL.name ->
                 showDetail(savedInstanceState.getLong(KEY_DETAIL))
+            savedInstanceState?.getString(KEY_SCREEN) == Screen.FITNESS.name -> showFitness()
             else -> showHome()
         }
         if (!settings.baselineSet) promptBaseline()
@@ -172,6 +177,20 @@ class MainActivity : AppCompatActivity() {
         swap(Screen.DETAIL) {
             val binding = ScreenDetailBinding.inflate(layoutInflater, container, true)
             detail = DetailUi(this, binding, id).also { it.bind() }
+        }
+    }
+
+    fun showFitness() = swap(Screen.FITNESS) {
+        val binding = ScreenFitnessBinding.inflate(layoutInflater, container, true)
+        fitness = FitnessUi(this, binding).also { it.bind() }
+    }
+
+    fun confirmResetFitness(counted: Boolean, onConfirm: () -> Unit) {
+        showDialog {
+            setTitle(R.string.fitness_reset_title)
+            setMessage(if (counted) R.string.fitness_reset_msg_counted else R.string.fitness_reset_msg)
+            setNegativeButton(R.string.cancel, null)
+            setPositiveButton(R.string.fitness_reset_confirm) { _, _ -> onConfirm() }
         }
     }
 
@@ -363,6 +382,8 @@ class MainActivity : AppCompatActivity() {
         binding.aboutText.text = getString(R.string.about_body) + "\n" + version
         binding.baselineInput.setText(Mileage.formatKmInput(settings.totals().baselineMeters))
         binding.bikeBaselineInput.setText(Mileage.formatKmInput(settings.bikeTotals().baselineMeters))
+        val fitBaseline = settings.fitnessState().baselineDays
+        binding.fitnessBaselineInput.setText(if (fitBaseline > 0) fitBaseline.toString() else "")
         val alert = showDialog {
             setTitle(R.string.settings)
             setView(binding.root)
@@ -372,6 +393,7 @@ class MainActivity : AppCompatActivity() {
             val saved = applyBaselines(
                 binding.baselineInput.text?.toString().orEmpty(),
                 binding.bikeBaselineInput.text?.toString().orEmpty(),
+                binding.fitnessBaselineInput.text?.toString().orEmpty(),
             )
             if (saved) alert.dismiss()
         }
@@ -401,16 +423,22 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    /** Writes the two typed totals into separate keys. An invalid box saves neither. */
-    private fun applyBaselines(runText: String, bikeText: String): Boolean {
+    /** Writes the typed baselines into separate keys. An invalid box saves none. */
+    private fun applyBaselines(runText: String, bikeText: String, fitnessText: String): Boolean {
         val runKm = Mileage.parseKm(runText)
         val bikeKm = Mileage.parseKm(bikeText)
         if (runKm == null || bikeKm == null) {
             toast(getString(R.string.baseline_invalid))
             return false
         }
+        val fitnessDays = FitnessPlan.parseDays(fitnessText)
+        if (fitnessDays == null) {
+            toast(getString(R.string.fitness_baseline_invalid))
+            return false
+        }
         settings.setBaselineMeters(runKm * 1000.0)
         settings.setBikeBaselineMeters(bikeKm * 1000.0)
+        settings.setFitnessBaselineDays(fitnessDays)
         session.bumpData()
         return true
     }
@@ -558,6 +586,7 @@ class MainActivity : AppCompatActivity() {
         when (screen) {
             Screen.HOME -> finish()
             Screen.RUN, Screen.HISTORY -> showHome()
+            Screen.FITNESS -> if (fitness?.handleBack() != true) showHome()
             Screen.DETAIL -> showHistory()
         }
     }
@@ -574,10 +603,12 @@ class MainActivity : AppCompatActivity() {
         runUi?.unbind()
         history?.unbind()
         detail?.unbind()
+        fitness?.unbind()
         home = null
         runUi = null
         history = null
         detail = null
+        fitness = null
         container.removeAllViews()
     }
 
@@ -599,7 +630,7 @@ class MainActivity : AppCompatActivity() {
         false
     }
 
-    private enum class Screen { HOME, RUN, HISTORY, DETAIL }
+    private enum class Screen { HOME, RUN, HISTORY, DETAIL, FITNESS }
 
     private enum class Pending { NONE, START_RUN, START_METRO }
 

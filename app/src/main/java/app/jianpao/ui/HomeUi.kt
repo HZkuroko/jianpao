@@ -47,6 +47,7 @@ class HomeUi(
             if (fromUser) activity.setSpm(next)
         }
         binding.settingsButton.setOnClickListener { activity.openSettings() }
+        binding.fitnessCard.setOnClickListener { activity.showFitness() }
         binding.modeRun.setOnClickListener { choose(ActivityKind.RUN) }
         binding.modeBike.setOnClickListener { choose(ActivityKind.BIKE) }
         binding.primaryButton.setOnClickListener {
@@ -78,6 +79,7 @@ class HomeUi(
                 val dao = app.db.dao()
                 val totals = app.settings.totals()
                 val bikes = app.settings.bikeTotals()
+                val fitness = app.settings.fitnessState()
                 val unit = app.settings.speedUnit
                 val runs = lines(dao, ActivityKind.RUN, unit)
                 val rides = lines(dao, ActivityKind.BIKE, SpeedUnit.KMH)
@@ -92,8 +94,7 @@ class HomeUi(
                     openRun = open
                     binding.lifetimeValue.text = Formats.distanceKm(totals.lifetimeMeters())
                     binding.bikeValue.text = Formats.distanceKm(bikes.lifetimeMeters())
-                    showImportNote(binding.baselineNote, totals.baselineMeters)
-                    showImportNote(binding.bikeBaselineNote, bikes.baselineMeters)
+                    renderFitnessCard(fitness)
                     renderList(binding.recentList, binding.emptyText, runs)
                     renderList(binding.bikeList, binding.bikeEmpty, rides)
                     renderSession()
@@ -108,12 +109,32 @@ class HomeUi(
         }
     }
 
-    private fun showImportNote(note: android.widget.TextView, meters: Double) {
-        if (meters > 0.0) {
-            note.visibility = View.VISIBLE
-            note.text = activity.getString(R.string.baseline_included, Formats.distanceKm(meters))
+    private fun renderFitnessCard(fitness: app.jianpao.fitness.FitnessState) {
+        binding.fitnessTotalValue.text = fitness.totalDays.toString()
+        val done = fitness.allDone
+        binding.fitnessCard.setCardBackgroundColor(
+            ContextCompat.getColor(activity, if (done) R.color.done_bg else R.color.card),
+        )
+        binding.fitnessCard.strokeColor = ContextCompat.getColor(
+            activity,
+            if (done) R.color.done_line else R.color.line,
+        )
+        if (done) {
+            binding.fitnessProgressBadge.setText(R.string.fitness_badge_done)
+            binding.fitnessProgressBadge.setBackgroundResource(R.drawable.bg_pill_done)
+            binding.fitnessProgressBadge.setTextColor(ContextCompat.getColor(activity, R.color.onPrimary))
+            binding.fitnessCtaText.setText(R.string.fitness_view)
         } else {
-            note.visibility = View.GONE
+            binding.fitnessProgressBadge.text = activity.getString(
+                R.string.fitness_badge_progress,
+                fitness.doneItems,
+                fitness.totalItems,
+            )
+            binding.fitnessProgressBadge.setBackgroundResource(R.drawable.bg_pill_soft)
+            binding.fitnessProgressBadge.setTextColor(ContextCompat.getColor(activity, R.color.primary))
+            binding.fitnessCtaText.setText(
+                if (fitness.doneSets > 0) R.string.fitness_continue else R.string.fitness_go,
+            )
         }
     }
 

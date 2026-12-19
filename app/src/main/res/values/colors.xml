@@ -6,7 +6,10 @@
     <color name="card">#FFFFFF</color>
     <color name="line">#DDD8CC</color>
     <color name="primary">#0E6B4F</color>
+    <color name="primary_soft">#1C0E6B4F</color>
     <color name="onPrimary">#FFFFFF</color>
+    <color name="done_bg">#EEF6F2</color>
+    <color name="done_line">#590E6B4F</color>
     <color name="stop">#B42318</color>
     <color name="stop_fill">#B42318</color>
     <color name="icon_bg">#0E6B4F</color>
